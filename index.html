@@ -249,6 +249,70 @@
       footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink2); font-size: .82rem; }
       .startwords { margin-top: 18px; }
       .startwords .lab { font-size: .88rem; color: var(--ink2); margin-bottom: 8px; }
+
+      /* ---------- OCR ---------- */
+      .ocr-toggle-row { margin-top: 10px; }
+      .ocr-toggle {
+        display: inline-flex; align-items: center; gap: 7px;
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 999px; padding: 7px 16px; font-weight: 600; font-size: .95rem;
+        box-shadow: var(--shadow);
+      }
+      .ocr-toggle svg { flex: 0 0 auto; }
+      .ocr-toggle.cur { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      #ocrpanel { margin-top: 12px; }
+      .ocr-drop {
+        border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface);
+        padding: 18px 16px; text-align: center; cursor: pointer;
+      }
+      .ocr-drop.drag { border-color: var(--accent); background: var(--surface2); }
+      .ocr-drop .big { font-size: 1.02rem; font-weight: 700; }
+      .ocr-drop .small { font-size: .85rem; color: var(--ink2); margin-top: 4px; line-height: 1.5; }
+      .ocr-preview { margin-top: 12px; display: none; }
+      .ocr-preview.show { display: block; }
+      .ocr-preview img {
+        max-width: 100%; max-height: 320px; display: block; margin: 0 auto;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+      }
+      .ocr-controls { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .ocr-controls select {
+        font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+        background: var(--surface); color: var(--ink); min-height: 2.25rem;
+      }
+      .ocr-run {
+        padding: 9px 20px; border: none; border-radius: 10px;
+        background: var(--accent); color: var(--accent-ink); font-weight: 700;
+      }
+      .ocr-run:disabled { opacity: .55; cursor: default; }
+      .ocr-ghost {
+        border: 1px solid var(--line); background: var(--surface2); color: var(--ink);
+        border-radius: 8px; padding: 7px 14px; font-size: .92rem;
+      }
+      .ocr-progress { margin-top: 12px; display: none; }
+      .ocr-progress.show { display: block; }
+      .ocr-progress .bar { height: 8px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
+      .ocr-progress .fill { height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
+      .ocr-progress .msg { font-size: .85rem; color: var(--ink2); margin-top: 6px; }
+      .ocr-note { font-size: .85rem; color: var(--ink2); margin-top: 10px; line-height: 1.55; }
+      .ocr-result { margin-top: 14px; display: none; }
+      .ocr-result.show { display: block; }
+      .ocr-result textarea {
+        width: 100%; min-height: 110px; padding: 10px 12px; font: inherit; font-size: 1.02rem;
+        border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink);
+        line-height: 1.6; resize: vertical;
+      }
+      .ocr-result textarea:focus { outline: none; border-color: var(--accent); }
+      .ocr-actions { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .ocr-words { margin-top: 14px; }
+      .ocr-words .wlab { font-size: .92rem; font-weight: 700; margin-bottom: 8px; }
+      .ocr-words .wlab .sub { font-weight: 400; color: var(--ink2); font-size: .85rem; }
+      .ocr-err {
+        margin-top: 12px; padding: 10px 14px; border-radius: 10px; display: none;
+        background: var(--warn-bg); border: 1px solid var(--warn-line); font-size: .92rem;
+      }
+      .ocr-err.show { display: block; }
+      .ocr-hint { font-size: .85rem; color: var(--ink2); margin-top: 8px; line-height: 1.55; }
+      .ocr-progress .cancelrow { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
     </style>
   </head>
   <body>
@@ -263,7 +327,64 @@
           <button id="go" type="submit">查词</button>
         </form>
         <div class="statusline" id="statusline"><span>词库加载中…</span></div>
+        <div class="ocr-toggle-row">
+          <button type="button" class="ocr-toggle" id="ocrtoggle" aria-expanded="false" aria-controls="ocrpanel">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            识图查词：拍照 / 选图，把图里的日语认出来查中文
+          </button>
+        </div>
       </div>
+      <section id="ocrpanel" hidden aria-label="识图查词">
+          <div class="card">
+            <div class="ocr-drop" id="ocrdrop" role="button" tabindex="0" aria-label="选择或拖入图片">
+              <div class="big">点这里选图片，或把图片拖进来 / 直接粘贴截图</div>
+              <div class="small">支持相册选图和拍照。游戏截图、书页、菜单、路牌都可以试试。</div>
+            </div>
+            <input type="file" id="ocrfile" accept="image/*" hidden />
+            <div class="ocr-preview" id="ocrpreview"><img id="ocrimg" alt="待识别的图片预览" /></div>
+            <div class="ocr-controls">
+              <select id="ocrlang" aria-label="识别语言">
+                <option value="jpn" selected>仅日语（推荐，模型最小）</option>
+                <option value="chi_sim">仅中文</option>
+                <option value="jpn+chi_sim">日语 + 中文（模型共约 4 MB）</option>
+              </select>
+              <select id="ocrsource" aria-label="模型来源">
+                <option value="assets/tessdata" selected>模型来源：本地（页面自带，推荐）</option>
+                <option value="https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0">模型来源：jsDelivr 镜像（本地加载失败时备用）</option>
+                <option value="https://tessdata.projectnaptha.com/4.0.0">模型来源：官方源（备用）</option>
+                <option value="https://cdn.statically.io/gh/naptha/tessdata/gh-pages/4.0.0">模型来源：Statically 镜像（备用）</option>
+              </select>
+              <button type="button" class="ocr-run" id="ocrrun" disabled>开始识别</button>
+              <button type="button" class="ocr-ghost" id="ocrclear">换一张</button>
+            </div>
+            <div class="ocr-hint" id="ocrhint">开始前先选好语言：点「开始识别」后才会加载模型。识别模型随页面自带（日语约 2 MB、中文约 1.7 MB、日语+中文共约 4 MB），直接从页面本地加载，不再从国外下载；加载完会缓存在浏览器里，下次同一语言就不用再加载。万一本地模型加载失败，再把「模型来源」换成远程镜像重试。卡住超过 45 秒会自动停下报错，不会无限转。</div>
+            <div class="ocr-progress" id="ocrprogress">
+              <div class="bar"><div class="fill" id="ocrfill"></div></div>
+              <div class="msg" id="ocrmsg">准备中…</div>
+              <div class="cancelrow">
+                <button type="button" class="ocr-ghost" id="ocrcancel">取消识别</button>
+                <span style="font-size:.85rem;color:var(--ink2);align-self:center">取消会立刻终止加载/识别，可以直接再试一次。</span>
+              </div>
+            </div>
+            <div class="ocr-err" id="ocrerr" role="alert"></div>
+            <div id="ocrretryrow" style="display:none;margin-top:10px">
+              <button type="button" class="ocr-run" id="ocrretry">重试识别</button>
+              <span style="font-size:.85rem;color:var(--ink2);margin-left:8px">本地模型正常几秒就加载好；若反复失败，可把上面的「模型来源」换成远程镜像再重试。</span>
+            </div>
+            <div class="ocr-result" id="ocrresult">
+              <h2 class="sec" style="margin-top:6px">识别出的文字</h2>
+              <textarea id="ocrtext" class="jp" lang="ja" aria-label="识别出的文字，可修改后重新提取词条"></textarea>
+              <div class="ocr-actions">
+                <button type="button" class="ocr-ghost" id="ocrcopy">复制全文</button>
+                <button type="button" class="ocr-ghost" id="ocreextract">重新提取词条</button>
+                <a class="sf-btn" id="ocrtranslate" href="#" target="_blank" rel="noopener noreferrer">整段翻成中文 ↗</a>
+                <span id="ocrcopied" style="font-size:.85rem;color:var(--good)"></span>
+              </div>
+              <div class="ocr-words" id="ocrwords"></div>
+            </div>
+            <p class="ocr-note">识别在你自己的浏览器里本地完成，图片不上传到任何服务器；识别模型（日语约 2 MB＋中文约 1.7 MB）随页面自带，第一次使用时从页面本地加载（共约 4 MB），之后会缓存，再用就快了，不需要联网下载、也不用开代理。每个加载阶段最多等 45 秒，超时会自动停下并提示失败原因，不会一直卡着；进度条旁会显示已等待的秒数。印刷体横排最准；竖排、手写、带振假名的小字容易认错——识别错的字可以在上面的文本框里改掉，再点「重新提取词条」。词条的中文来自本页词库，还没翻到的词会显示英文。</p>
+          </div>
+      </section>
 
       <div id="trail"><div class="tlabel">推导足迹（点任意一站跳回去）</div><div class="trailrow" id="trailrow"></div></div>
 
@@ -280,10 +401,11 @@
       </section>
 
       <footer>
-        <p>词库数据：JMdict / KANJIDIC2 © EDRDG，CC BY-SA 4.0。本地查词、拆解不联网；中文翻译正在分批补齐，未覆盖的词会显示英文释义，并提供「在线搜索」按钮临时查中文（点开需联网）。</p>
+        <p>词库数据：JMdict / KANJIDIC2 © EDRDG，CC BY-SA 4.0。本地查词、拆解不联网；中文翻译正在分批补齐，未覆盖的词会显示英文释义，并提供「在线搜索」按钮临时查中文（点开需联网）。识图功能由 Tesseract.js（Apache 2.0）在浏览器本地运行，语言模型随页面自带、从本地加载；引擎脚本首次使用时从 CDN 加载。</p>
       </footer>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script>
     'use strict';
     /* ================= kana utilities ================= */
@@ -708,9 +830,8 @@
       var w = encodeURIComponent(written);
       var qZh = encodeURIComponent(written + ' ' + (reading || '') + ' 中文意思 日语');
       var links = [
-        { label: '沪江日中词典', url: 'https://dict.hjenglish.com/jp/jc/' + w, primary: true },
+        { label: 'Google 翻译成中文', url: 'https://translate.google.com/?sl=ja&tl=zh-CN&text=' + w + '&op=translate', primary: true },
         { label: 'Weblio 日中辞典', url: 'https://cjjc.weblio.jp/content/' + w, primary: false },
-        { label: 'Google 翻译成中文', url: 'https://translate.google.com/?sl=ja&tl=zh-CN&text=' + w + '&op=translate', primary: false },
         { label: '网页搜中文释义', url: 'https://www.google.com/search?q=' + qZh, primary: false },
         { label: 'Jisho（英）', url: 'https://jisho.org/search/' + w, primary: false }
       ];
@@ -732,7 +853,7 @@
       if (entry && entry[2]) glossHtml += (zh ? '　' : '') + '<span class="en">' + esc(entry[2]) + '</span>';
       if (!glossHtml) glossHtml = '<span class="en">（词库暂无释义）</span>';
       var fallbackHtml = zh
-        ? '<div style="margin-top:10px;font-size:.88rem;color:var(--ink2)">想核对更全的释义/例句？ <a href="https://dict.hjenglish.com/jp/jc/' + encodeURIComponent(written) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600">沪江查这个词 ↗</a> · <a href="https://cjjc.weblio.jp/content/' + encodeURIComponent(written) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600">Weblio ↗</a></div>'
+        ? '<div style="margin-top:10px;font-size:.88rem;color:var(--ink2)">想核对更全的释义/例句？ <a href="https://translate.google.com/?sl=ja&tl=zh-CN&text=' + encodeURIComponent(written) + '&op=translate" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600">Google 翻译查这个词 ↗</a> · <a href="https://cjjc.weblio.jp/content/' + encodeURIComponent(written) + '" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600">Weblio ↗</a></div>'
         : searchFallbackHtml(written, reading);
       var segs = segment(written, reading);
       var notes = segs ? analyzeRules(written, segs) : [];
@@ -932,6 +1053,352 @@
           return '<button type="button" class="altbtn" data-open="' + esc(x[0]) + '" data-reading="' + esc(x[1]) + '"><span class="jp">' + esc(x[0]) + '（' + esc(x[1]) + '）</span></button>';
         }).join('') + '</div></div>';
     }).join('');
+
+    /* ================= OCR：识图查词 =================
+       Tesseract.js 在浏览器本地识别，图片不上传。引擎脚本从 CDN 加载；
+       日/中语言模型随页面自带（assets/tessdata），默认本地加载，
+       远程镜像只作备选；加载失败时给出提示，不影响查词功能。 */
+    var ocrToggle = document.getElementById('ocrtoggle');
+    var ocrPanel = document.getElementById('ocrpanel');
+    var ocrDrop = document.getElementById('ocrdrop');
+    var ocrFile = document.getElementById('ocrfile');
+    var ocrPreview = document.getElementById('ocrpreview');
+    var ocrImg = document.getElementById('ocrimg');
+    var ocrLang = document.getElementById('ocrlang');
+    var ocrSource = document.getElementById('ocrsource');
+    var ocrCancelBtn = document.getElementById('ocrcancel');
+    var ocrRetryRow = document.getElementById('ocrretryrow');
+    var ocrRetryBtn = document.getElementById('ocrretry');
+    var ocrRun = document.getElementById('ocrrun');
+    var ocrClear = document.getElementById('ocrclear');
+    var ocrProgress = document.getElementById('ocrprogress');
+    var ocrFill = document.getElementById('ocrfill');
+    var ocrMsg = document.getElementById('ocrmsg');
+    var ocrErr = document.getElementById('ocrerr');
+    var ocrResult = document.getElementById('ocrresult');
+    var ocrText = document.getElementById('ocrtext');
+    var ocrWords = document.getElementById('ocrwords');
+    var ocrTranslate = document.getElementById('ocrtranslate');
+    var ocrImageFile = null;
+    var ocrBusy = false;
+    var ocrWorker = null;
+    var ocrWorkerKey = null;
+    var ocrStartTs = 0;
+    var ocrElapsedTimer = null;
+    var ocrTimeoutId = null;
+    var ocrStatusText = '准备中…';
+    var ocrCancelled = false;
+    var OCR_STAGE_TIMEOUT = 45000;
+
+    function ocrElapsedSec() { return ocrStartTs ? Math.floor((Date.now() - ocrStartTs) / 1000) : 0; }
+    function ocrRenderMsg() {
+      if (!ocrBusy) { ocrMsg.textContent = ocrStatusText; return; }
+      ocrMsg.textContent = ocrStatusText + ' · 已等待 ' + ocrElapsedSec() + ' 秒（每阶段上限 45 秒）';
+    }
+    function ocrSetMsg(t) { ocrStatusText = t; ocrRenderMsg(); }
+    function ocrStartClock() {
+      ocrStartTs = Date.now();
+      if (ocrElapsedTimer) clearInterval(ocrElapsedTimer);
+      ocrRenderMsg();
+      ocrElapsedTimer = setInterval(ocrRenderMsg, 500);
+    }
+    function ocrStopClock() {
+      if (ocrElapsedTimer) { clearInterval(ocrElapsedTimer); ocrElapsedTimer = null; }
+      if (ocrTimeoutId) { clearTimeout(ocrTimeoutId); ocrTimeoutId = null; }
+    }
+    function ocrWithTimeout(promise, stageLabel) {
+      return Promise.race([
+        promise,
+        new Promise(function (_, reject) {
+          if (ocrTimeoutId) clearTimeout(ocrTimeoutId);
+          ocrTimeoutId = setTimeout(function () {
+            var e = new Error('OCR_TIMEOUT:' + stageLabel);
+            e.ocrStage = stageLabel;
+            reject(e);
+          }, OCR_STAGE_TIMEOUT);
+        })
+      ]);
+    }
+    function ocrTerminateWorker() {
+      if (ocrWorker) {
+        try { var w = ocrWorker; ocrWorker = null; ocrWorkerKey = null; if (w.terminate) w.terminate(); } catch (e) { /* ignore */ }
+      }
+    }
+    function ocrFail(msg) {
+      ocrBusy = false;
+      ocrStopClock();
+      ocrRun.disabled = !ocrImageFile;
+      ocrRun.textContent = '开始识别';
+      ocrProgress.classList.remove('show');
+      ocrShowErr(msg);
+      if (ocrRetryRow) ocrRetryRow.style.display = ocrImageFile ? 'block' : 'none';
+    }
+
+    ocrToggle.addEventListener('click', function () {
+      var open = ocrPanel.hidden;
+      ocrPanel.hidden = !open;
+      ocrToggle.classList.toggle('cur', open);
+      ocrToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    function ocrShowErr(msg) {
+      ocrErr.textContent = msg;
+      ocrErr.classList.add('show');
+    }
+    function ocrHideErr() { ocrErr.classList.remove('show'); ocrErr.textContent = ''; }
+
+    function ocrSetImage(file) {
+      if (!file || !/^image\//.test(file.type || '')) { ocrShowErr('这不是图片文件，换一张图片试试。'); return; }
+      ocrHideErr();
+      ocrImageFile = file;
+      var url = URL.createObjectURL(file);
+      ocrImg.onload = function () { URL.revokeObjectURL(url); };
+      ocrImg.src = url;
+      ocrPreview.classList.add('show');
+      ocrRun.disabled = false;
+      ocrRun.textContent = '开始识别';
+      if (ocrRetryRow) ocrRetryRow.style.display = 'none';
+      ocrResult.classList.remove('show');
+    }
+
+    ocrDrop.addEventListener('click', function () { ocrFile.click(); });
+    ocrDrop.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ocrFile.click(); }
+    });
+    ocrFile.addEventListener('change', function () {
+      if (ocrFile.files && ocrFile.files[0]) ocrSetImage(ocrFile.files[0]);
+      ocrFile.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(function (t) {
+      ocrDrop.addEventListener(t, function (ev) { ev.preventDefault(); ocrDrop.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (t) {
+      ocrDrop.addEventListener(t, function (ev) { ev.preventDefault(); ocrDrop.classList.remove('drag'); });
+    });
+    ocrDrop.addEventListener('drop', function (ev) {
+      var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) ocrSetImage(f);
+    });
+    document.addEventListener('paste', function (ev) {
+      if (ocrPanel.hidden) return;
+      var items = (ev.clipboardData || {}).items || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image/') === 0) {
+          var f = items[i].getAsFile();
+          if (f) { ocrSetImage(f); ev.preventDefault(); }
+          break;
+        }
+      }
+    });
+
+    ocrClear.addEventListener('click', function () {
+      if (ocrBusy) ocrCancelRun();
+      ocrImageFile = null;
+      ocrImg.removeAttribute('src');
+      ocrPreview.classList.remove('show');
+      ocrRun.disabled = true;
+      ocrRun.textContent = '开始识别';
+      if (ocrRetryRow) ocrRetryRow.style.display = 'none';
+      ocrResult.classList.remove('show');
+      ocrProgress.classList.remove('show');
+      ocrHideErr();
+    });
+
+    function ocrCancelRun() {
+      if (!ocrBusy) return;
+      ocrCancelled = true;
+      ocrBusy = false;
+      ocrStopClock();
+      ocrTerminateWorker();
+      ocrRun.disabled = !ocrImageFile;
+      ocrRun.textContent = '开始识别';
+      ocrProgress.classList.remove('show');
+      if (ocrRetryRow) ocrRetryRow.style.display = 'none';
+      ocrShowErr('已取消识别。加载/识别已终止——可以直接再点「开始识别」重试。');
+    }
+    if (ocrCancelBtn) ocrCancelBtn.addEventListener('click', ocrCancelRun);
+
+    /* 大图先缩到长边 2200px 以内再识别，手机照片原图识别会非常慢 */
+    function ocrPrepareImage(file) {
+      return createImageBitmap(file).then(function (bmp) {
+        var maxSide = 2200;
+        var scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+        if (scale >= 1) return file;
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(bmp.width * scale);
+        cv.height = Math.round(bmp.height * scale);
+        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        return new Promise(function (res) { cv.toBlob(function (b) { res(b || file); }, 'image/png'); });
+      }).catch(function () { return file; });
+    }
+
+    function ocrDoRun() {
+      if (!ocrImageFile || ocrBusy) return;
+      ocrHideErr();
+      if (ocrRetryRow) ocrRetryRow.style.display = 'none';
+      if (typeof Tesseract === 'undefined') {
+        ocrShowErr('识别引擎没加载成功（它要从 CDN 下载）。检查一下网络或代理，刷新页面再试；查词功能不受影响。');
+        if (ocrRetryRow) ocrRetryRow.style.display = 'block';
+        return;
+      }
+      ocrBusy = true;
+      ocrCancelled = false;
+      ocrRun.disabled = true;
+      ocrRun.textContent = '识别中…';
+      if (ocrRetryBtn) ocrRetryBtn.disabled = true;
+      ocrProgress.classList.add('show');
+      ocrFill.style.width = '0%';
+      ocrSetMsg('正在准备图片…');
+      ocrStartClock();
+      var langs = ocrLang.value || 'jpn';
+      var rawPath = ocrSource ? ocrSource.value : 'assets/tessdata';
+      var isLocal = rawPath.indexOf('http') !== 0;
+      var langPath = rawPath;
+      if (isLocal) {
+        /* worker 里的相对路径按 worker 脚本地址解析，必须先转成页面绝对地址，
+           模型才会从页面自带的 assets/tessdata 加载 */
+        try { langPath = new URL(rawPath, document.baseURI).href; } catch (e) { /* 保持相对路径兜底 */ }
+      }
+      var workerKey = langs + '|' + langPath;
+      var preparedImg = null;
+      ocrPrepareImage(ocrImageFile).then(function (img) {
+        if (ocrCancelled) throw new Error('OCR_CANCELLED');
+        preparedImg = img;
+        if (ocrWorker && ocrWorkerKey === workerKey) {
+          ocrSetMsg('使用已缓存的识别模型…');
+          return ocrWorker;
+        }
+        ocrTerminateWorker();
+        var srcName = isLocal ? '本地（页面自带）' : (langPath.indexOf('jsdelivr') >= 0 ? 'jsDelivr 镜像' : langPath.indexOf('statically') >= 0 ? 'Statically 镜像' : '官方源');
+        var sizeTxt = langs === 'jpn' ? '仅日语，约 2 MB' : langs === 'chi_sim' ? '仅中文，约 1.7 MB' : '日语+中文，共约 4 MB';
+        ocrSetMsg('正在加载识别模型…（' + sizeTxt + '，来源：' + srcName + '）');
+        var createPromise = Tesseract.createWorker(langs, 1, {
+          langPath: langPath,
+          cacheMethod: 'write',
+          logger: function (m) {
+            if (!ocrBusy) return;
+            if (m.status === 'recognizing text') {
+              ocrFill.style.width = Math.round((m.progress || 0) * 100) + '%';
+              ocrSetMsg('识别中… ' + Math.round((m.progress || 0) * 100) + '%');
+            } else if (m.status) {
+              var lab = m.status === 'loading language traineddata' ? '正在加载语言模型 (loading language traineddata)' :
+                m.status === 'initializing api' ? '正在初始化识别引擎' :
+                m.status === 'loading tesseract core' ? '正在加载识别引擎核心' : m.status;
+              ocrSetMsg('正在加载识别模型…（' + lab + '）');
+            }
+          },
+          errorHandler: function (e) { /* surfaced via timeout / catch below */ }
+        });
+        return ocrWithTimeout(createPromise, '加载识别模型');
+      }).then(function (worker) {
+        if (ocrCancelled) throw new Error('OCR_CANCELLED');
+        ocrWorker = worker;
+        ocrWorkerKey = workerKey;
+        if (ocrTimeoutId) { clearTimeout(ocrTimeoutId); ocrTimeoutId = null; }
+        ocrSetMsg('模型就绪，正在识别图片…');
+        ocrFill.style.width = '0%';
+        return ocrWithTimeout(ocrWorker.recognize(preparedImg), '识别图片');
+      }).then(function (res) {
+        if (ocrCancelled) return;
+        var text = ((res && res.data && res.data.text) || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        ocrBusy = false;
+        ocrStopClock();
+        ocrRun.disabled = false;
+        ocrRun.textContent = '开始识别';
+        if (ocrRetryBtn) ocrRetryBtn.disabled = false;
+        ocrProgress.classList.remove('show');
+        if (!text) {
+          ocrShowErr('没认出文字。换一张更清晰、文字更大、横排的图片试试；或者把识别语言改成「仅日语」再试一次。');
+          if (ocrRetryRow) ocrRetryRow.style.display = 'block';
+          return;
+        }
+        ocrText.value = text;
+        ocrResult.classList.add('show');
+        ocrRenderWords();
+      }).catch(function (err) {
+        if (ocrCancelled || (err && err.message === 'OCR_CANCELLED')) return;
+        var isTimeout = err && typeof err.message === 'string' && err.message.indexOf('OCR_TIMEOUT:') === 0;
+        var stage = isTimeout ? (err.ocrStage || '加载识别模型') : '';
+        if (isTimeout) ocrTerminateWorker();
+        if (isTimeout) {
+          ocrFail('加载超时：' + stage + ' 超过 45 秒还没完成，已自动停下（不是死机）。模型是随页面自带的本地文件，正常几秒就加载好；若反复超时，先刷新页面再试，或把上面的「模型来源」换成远程镜像。点「重试识别」即可再试。');
+        } else {
+          ocrFail('识别失败：本地模型加载出了问题。刷新页面后点「重试识别」；还不行就把「模型来源」换成远程镜像再试，或先手动把文字打进上方搜索框查。');
+        }
+        if (ocrRetryBtn) ocrRetryBtn.disabled = false;
+      });
+    }
+    ocrRun.addEventListener('click', ocrDoRun);
+    if (ocrRetryBtn) ocrRetryBtn.addEventListener('click', function () { ocrDoRun(); });
+    /* 换语言或模型来源后，旧 worker 的模型对不上，下次识别时会自动重建 */
+    function ocrInvalidateWorker() { if (!ocrBusy) ocrTerminateWorker(); }
+    if (ocrLang) ocrLang.addEventListener('change', ocrInvalidateWorker);
+    if (ocrSource) ocrSource.addEventListener('change', ocrInvalidateWorker);
+
+    document.getElementById('ocrcopy').addEventListener('click', function () {
+      var done = document.getElementById('ocrcopied');
+      function ok() { done.textContent = '已复制'; setTimeout(function () { done.textContent = ''; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ocrText.value).then(ok).catch(function () { ocrText.select(); document.execCommand('copy'); ok(); });
+      } else { ocrText.select(); document.execCommand('copy'); ok(); }
+    });
+    document.getElementById('ocreextract').addEventListener('click', ocrRenderWords);
+
+    /* 把识别文本切成连续的「汉字+假名」串，再在每串里用词库做最长匹配切词，
+       命中的词做成可点词条片（点开就是原来的拆解页）。 */
+    function ocrExtractWords(text) {
+      var map = DB.fullReady ? DB.byWrittenFull : DB.byWrittenCommon;
+      if (!map) return [];
+      var runs = text.match(/[一-鿿㐀-䶿々〆ぁ-ゖァ-ヶー]+/g) || [];
+      var seen = {}, out = [];
+      runs.forEach(function (run) {
+        var chars = Array.from(run);
+        var i = 0;
+        while (i < chars.length && out.length < 60) {
+          var hit = null;
+          var maxLen = Math.min(6, chars.length - i);
+          for (var len = maxLen; len >= 2; len--) {
+            var cand = chars.slice(i, i + len).join('');
+            if (map.has(cand)) { hit = cand; break; }
+          }
+          if (hit) {
+            if (!seen[hit]) {
+              seen[hit] = 1;
+              var e = lookupEntry(hit, null);
+              out.push({ w: hit, r: e ? e[1] : '', zh: zhLookup(hit, e ? e[1] : null), en: e ? e[2] : '' });
+            }
+            i += Array.from(hit).length;
+          } else {
+            i += 1;
+          }
+        }
+      });
+      return out;
+    }
+
+    function ocrRenderWords() {
+      var text = ocrText.value.trim();
+      ocrTranslate.href = 'https://translate.google.com/?sl=auto&tl=zh-CN&text=' +
+        encodeURIComponent(text.slice(0, 1500)) + '&op=translate';
+      var words = ocrExtractWords(text);
+      if (!DB.common.length) {
+        ocrWords.innerHTML = '<div class="empty-note">词库还在加载，稍等一下再点「重新提取词条」。</div>';
+        return;
+      }
+      if (!words.length) {
+        ocrWords.innerHTML = '<div class="wlab">词条提取</div><div class="empty-note">没从这段文字里切出词库收录的日语词（可能识别有误字，或这段主要是中文）。可以改掉文本框里认错的字再提取，或者把单个词复制到上方搜索框查；整段意思点「整段翻成中文」。</div>';
+        return;
+      }
+      ocrWords.innerHTML = '<div class="wlab">从图里提取到的词（' + words.length + '）<span class="sub"> 点任意一个进词条页看读音和逐字拆解</span></div>' +
+        '<div class="extchips">' + words.map(function (x) {
+          var gloss = x.zh || shortGloss(x.en || '');
+          return '<button type="button" class="extchip" data-open="' + esc(x.w) + '"' + (x.r ? ' data-reading="' + esc(x.r) + '"' : '') + '>' +
+            '<span class="w jp">' + esc(x.w) + '</span>' +
+            (x.r ? '<span class="r jp">' + esc(x.r) + '</span>' : '') +
+            (gloss ? '<span class="g" style="display:block;color:var(--ink2);font-size:.85rem;margin-top:2px">' + esc(gloss) + '</span>' : '') +
+            '</button>';
+        }).join('') + '</div>';
+    }
     </script>
   </body>
 </html>
