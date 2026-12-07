@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-192.png">
+
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
@@ -92,6 +99,7 @@
       .sg-item:hover, .sg-item:active { background: var(--surface2); }
       .sg-w { font-size: 1.1rem; }
       .sg-r { color: var(--ink2); font-size: .92rem; white-space: nowrap; }
+      .sg-g { color: var(--ink2); font-size: .9rem; flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .statusline { margin-top: 8px; font-size: .85rem; color: var(--ink2); display: flex; flex-wrap: wrap; gap: 4px 14px; }
       .statusline .ok { color: var(--good); }
 
@@ -887,14 +895,62 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function speak(text) {
+    var _ttsAudio = null;
+    var _jaVoice = false;
+    function _checkJaVoice() {
       try {
-        if (!('speechSynthesis' in window)) return;
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 0.85;
-        speechSynthesis.cancel();
-        speechSynthesis.speak(u);
-      } catch (e) { /* device TTS unavailable */ }
+        var vs = speechSynthesis.getVoices() || [];
+        for (var i = 0; i < vs.length; i++) {
+          if ((vs[i].lang || '').toLowerCase().indexOf('ja') === 0) { _jaVoice = true; return; }
+        }
+      } catch (e) { }
+    }
+    if ('speechSynthesis' in window) {
+      _checkJaVoice();
+      try { speechSynthesis.onvoiceschanged = _checkJaVoice; } catch (e) { }
+    }
+
+    function speak(text) {
+      text = (text || '').trim();
+      if (!text) return;
+      if (_ttsAudio) { try { _ttsAudio.pause(); } catch (e) { } _ttsAudio = null; }
+      if ('speechSynthesis' in window) { try { speechSynthesis.cancel(); } catch (e) { } }
+      _checkJaVoice();
+      if (_jaVoice) {
+        try {
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = 'ja-JP'; u.rate = 0.85;
+          speechSynthesis.speak(u);
+          return;
+        } catch (e) { }
+      }
+      // 系统里没有日语语音时，改走在线日语音频（谷歌朗读接口），长句分段顺序播放
+      var chunks = [];
+      var rest = text;
+      while (rest.length > 160) {
+        var cut = -1;
+        var marks = ['。', '！', '？', '、', ' '];
+        for (var m = 0; m < marks.length && cut < 40; m++) cut = rest.lastIndexOf(marks[m], 160);
+        if (cut < 40) cut = 160; else cut += 1;
+        chunks.push(rest.slice(0, cut));
+        rest = rest.slice(cut);
+      }
+      if (rest) chunks.push(rest);
+      var idx = 0;
+      var playNext = function () {
+        if (idx >= chunks.length) { _ttsAudio = null; return; }
+        var chunk = chunks[idx]; idx++;
+        var a = new Audio('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ja&q=' + encodeURIComponent(chunk));
+        _ttsAudio = a;
+        try { a.playbackRate = 0.95; } catch (e) { }
+        var advanced = false;
+        var next = function () { if (!advanced) { advanced = true; playNext(); } };
+        a.onended = next;
+        a.onerror = next;
+        var pr = a.play();
+        if (pr && pr.catch) pr.catch(next);
+      };
+      playNext();
     }
 
     function openWord(w, r, reset) {
@@ -915,6 +971,64 @@
     /* ================= search ================= */
     var qEl = document.getElementById('q');
     var sgEl = document.getElementById('suggest');
+
+    /* Chinese reverse lookup: the zh glosses are display-only data and were
+       never indexed, so typing Chinese found nothing. Build a scan index over
+       them lazily (rebuilt when the entry list changes) and match the query
+       against the gloss text. */
+    var zhIdxCache = null;
+    function zhIndex() {
+      var list = DB.fullReady ? DB.full : DB.common;
+      if (zhIdxCache && zhIdxCache.list === list) return zhIdxCache;
+      var byKey = {}, byW = {};
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i], k = e[0] + '|' + e[1];
+        if (!byKey[k]) byKey[k] = e;
+        if (!byW[e[0]]) byW[e[0]] = [];
+        byW[e[0]].push(e);
+      }
+      zhIdxCache = { list: list, byKey: byKey, byW: byW };
+      return zhIdxCache;
+    }
+
+    function zhSearch(q, cap) {
+      var idx = zhIndex();
+      var t0 = [], t1 = [], t2 = [], seen = {};
+      function push(e, t) {
+        var k = e[0] + '|' + e[1];
+        if (seen[k]) return;
+        seen[k] = 1;
+        (t === 0 ? t0 : t === 1 ? t1 : t2).push(e);
+      }
+      function tierOf(g) {
+        if (!g) return -1;
+        if (g === q) return 0;
+        var wrapped = '|' + g.replace(/[；;、，,]/g, '|') + '|';
+        if (wrapped.indexOf('|' + q + '|') >= 0) return 0; /* one gloss segment is exactly the query */
+        if (g.indexOf(q) === 0) return 1;
+        if (g.indexOf(q) > 0) return 2;
+        return -1;
+      }
+      var all = DB.zhAll || {};
+      Object.keys(all).forEach(function (k) {
+        var t = tierOf(all[k]);
+        if (t < 0) return;
+        var e = idx.byKey[k];
+        if (e) push(e, t);
+      });
+      var zh = DB.zh || {};
+      Object.keys(zh).forEach(function (w) {
+        var t = tierOf(zh[w]);
+        if (t < 0) return;
+        (idx.byW[w] || []).forEach(function (e) { push(e, t); });
+      });
+      function srt(a, b) {
+        if (b[3] !== a[3]) return b[3] - a[3];           /* common first */
+        return Array.from(a[0]).length - Array.from(b[0]).length; /* shorter first */
+      }
+      t0.sort(srt); t1.sort(srt); t2.sort(srt);
+      return t0.concat(t1, t2).slice(0, cap);
+    }
 
     function searchList(q, limit) {
       var list = DB.fullReady ? DB.full : DB.common;
@@ -943,7 +1057,16 @@
         if (b[3] !== a[3]) return b[3] - a[3];           /* common first */
         return Array.from(a[0]).length - Array.from(b[0]).length; /* shorter first */
       });
-      return out.concat(rest).slice(0, limit);
+      var merged = out.concat(rest);
+      if (Array.from(q).some(isKanji)) {
+        /* query contains Han characters: add Chinese-gloss hits right after
+           the exact written matches, ahead of the fuzzy Japanese ones */
+        var seenM = {};
+        merged.forEach(function (e) { seenM[e[0] + '|' + e[1]] = 1; });
+        var zhNew = zhSearch(q, 60).filter(function (e) { return !seenM[e[0] + '|' + e[1]]; });
+        merged = out.concat(zhNew, rest);
+      }
+      return merged.slice(0, limit);
     }
 
     function renderSuggestions(q) {
@@ -951,7 +1074,7 @@
       var res = searchList(q, 8);
       if (!res.length) { sgEl.classList.remove('open'); sgEl.innerHTML = ''; return; }
       sgEl.innerHTML = res.map(function (e) {
-        return '<button type="button" class="sg-item" data-open="' + esc(e[0]) + '" data-reading="' + esc(e[1]) + '"><span class="sg-w jp">' + esc(e[0]) + '</span><span class="sg-r jp">' + esc(e[1]) + '</span></button>';
+        return '<button type="button" class="sg-item" data-open="' + esc(e[0]) + '" data-reading="' + esc(e[1]) + '"><span class="sg-w jp">' + esc(e[0]) + '</span><span class="sg-g">' + esc(zhLookup(e[0], e[1]) || e[2] || '') + '</span><span class="sg-r jp">' + esc(e[1]) + '</span></button>';
       }).join('');
       sgEl.classList.add('open');
     }
@@ -1433,5 +1556,13 @@
         }).join('') + '</div>';
     }
     </script>
-  </body>
+  
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function (e) { console.log('SW failed', e); });
+  });
+}
+</script>
+</body>
 </html>
