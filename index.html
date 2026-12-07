@@ -13,7 +13,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>音训推导词典</title>
-    <!-- 音训推导词典 网页版 v1.4（v1.3 + 动词自他标注） -->
+    <!-- 音训推导词典 网页版 v1.4.1（v1.4 + 修复全量词库查词路径下自他标注不显示） -->
     <style>
       :root {
         --bg: #f7f4ec;
@@ -502,6 +502,16 @@
       });
     }).then(function (full) {
       DB.full = full;
+      /* v1.4.1 fix: transitivity tags live only in dict_common (field 5),
+         but lookups use DB.full once the full dict is ready — inject the
+         tags into the full entries before any index is built from them. */
+      var tagByKey = {};
+      DB.common.forEach(function (e) {
+        if (e[4]) { var k = e[0] + '|' + e[1]; if (!tagByKey[k]) tagByKey[k] = e[4]; }
+      });
+      full.forEach(function (e) {
+        if (e[4] === undefined) { var tg = tagByKey[e[0] + '|' + e[1]]; if (tg) e[4] = tg; }
+      });
       DB.byWrittenFull = indexEntries(full);
       var commons = full.filter(function (e) { return e[3] === 1; });
       var others = full.filter(function (e) { return e[3] !== 1; });
