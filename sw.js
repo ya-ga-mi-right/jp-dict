@@ -1,7 +1,7 @@
 /* 音训推导词典 离线缓存 v1
    首次联网打开时把页面和词库分片存进浏览器，之后断网也能打开查词。
    OCR 识图文件走运行时缓存：联网用过一次后离线也能用。 */
-var CORE_CACHE = 'jpdict-core-v3';
+var CORE_CACHE = 'jpdict-core-v5';
 var OCR_CACHE = 'jpdict-ocr-v1';
 var CORE_FILES = [
   './',
